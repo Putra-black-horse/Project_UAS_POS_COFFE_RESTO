@@ -5,7 +5,6 @@ import {
   Kasir,
   MenuItem,
   MetodePembayaran,
-  PaymentGatewayConfig,
   Pelanggan,
   Pembayaran,
   PeranKasir,
@@ -18,7 +17,6 @@ import {
   TipePesanan,
 } from '../types/pos';
 import { ApiError, apiRequest, getStoredToken, setStoredToken } from '../services/apiClient';
-import { ENV_CONFIG } from '../services/apiConfig';
 
 interface LoginResult {
   ok: boolean;
@@ -53,7 +51,6 @@ interface PosContextValue {
   currentUser: Kasir | null;
   isBootstrapping: boolean;
   backendError: string | null;
-  paymentConfig: PaymentGatewayConfig;
   throttle: SecurityThrottleState;
   requireCaptcha: boolean;
   isLocked: boolean;
@@ -68,26 +65,15 @@ interface PosContextValue {
   ) => Promise<LoginResult>;
   logout: () => void;
   resetSecurityThrottle: (username?: string) => Promise<void>;
-  createOrderAndPayCash: (params: {
+  createOrderAndPay: (params: {
     tipe: TipePesanan;
     id_meja: number | null;
     id_pelanggan: number | null;
     catatan: string;
     items: CartItem[];
     jumlah_bayar: number;
+    metode?: MetodePembayaran;
   }) => Promise<CreateOrderResult>;
-  createOrderWithMidtrans: (params: {
-    tipe: TipePesanan;
-    id_meja: number | null;
-    id_pelanggan: number | null;
-    catatan: string;
-    items: CartItem[];
-    metode: Exclude<MetodePembayaran, 'tunai'>;
-  }) => Promise<CreateOrderResult>;
-  simulateMidtransWebhook: (
-    id_pembayaran: number,
-    outcome: 'settlement' | 'expire' | 'deny'
-  ) => Promise<{ pembayaran: Pembayaran; deductedStocks: StockDeductionSummary[] } | null>;
   updateOrderStatus: (id_pesanan: number, nextStatus: StatusPesanan) => Promise<ActionResult>;
   deletePesanan: (id_pesanan: number) => Promise<ActionResult>;
   addMeja: (nomor_meja: string, kapasitas: number) => Promise<ActionResult>;
@@ -153,14 +139,6 @@ const EMPTY_DB: PosDatabaseState = {
   audit_logs: [],
 };
 
-const DEFAULT_PAYMENT_CONFIG: PaymentGatewayConfig = {
-  mode: 'sandbox_demo',
-  is_live_sandbox_configured: false,
-  client_key: ENV_CONFIG.midtransClientKey,
-  snap_js_url: 'https://app.sandbox.midtrans.com/snap/snap.js',
-  snap_api_url: 'https://app.sandbox.midtrans.com/snap/v1/transactions',
-};
-
 const PosContext = createContext<PosContextValue | null>(null);
 
 export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -168,7 +146,6 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentUser, setCurrentUser] = useState<Kasir | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
-  const [paymentConfig, setPaymentConfig] = useState<PaymentGatewayConfig>(DEFAULT_PAYMENT_CONFIG);
   const [throttle, setThrottle] = useState<SecurityThrottleState>({
     failedAttempts: 0,
     lastFailedAt: null,
@@ -182,22 +159,9 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBackendError(null);
   }, []);
 
-  const loadPaymentConfig = useCallback(async () => {
-    try {
-      const cfg = await apiRequest<PaymentGatewayConfig>('/payments/config', {
-        method: 'GET',
-        auth: false,
-      });
-      setPaymentConfig(cfg);
-    } catch {
-      // Keep default config if server is temporarily offline
-    }
-  }, []);
-
   useEffect(() => {
     let active = true;
     const init = async () => {
-      await loadPaymentConfig();
       const token = getStoredToken();
       if (!token) {
         if (active) setIsBootstrapping(false);
@@ -225,7 +189,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       active = false;
     };
-  }, [loadPaymentConfig]);
+  }, []);
 
   useEffect(() => {
     if (!throttle.lockedUntil) return;
@@ -273,7 +237,6 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(res.user);
       setThrottle({ failedAttempts: 0, lastFailedAt: null, lockedUntil: null });
       await refreshBootstrap();
-      await loadPaymentConfig();
 
       return {
         ok: true,
@@ -350,13 +313,14 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const createOrderAndPayCash: PosContextValue['createOrderAndPayCash'] = async ({
+  const createOrderAndPay: PosContextValue['createOrderAndPay'] = async ({
     tipe,
     id_meja,
     id_pelanggan,
     catatan,
     items,
     jumlah_bayar,
+    metode = 'tunai',
   }) => {
     try {
       const res = await apiRequest<{
@@ -371,6 +335,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id_pelanggan,
           catatan,
           jumlah_bayar,
+          metode,
           items: items.map((i) => ({
             id_menu: i.menu.id_menu,
             qty: i.qty,
@@ -391,63 +356,6 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         error: err instanceof Error ? err.message : 'Gagal membuat transaksi tunai.',
       };
     }
-  };
-
-  const createOrderWithMidtrans: PosContextValue['createOrderWithMidtrans'] = async ({
-    tipe,
-    id_meja,
-    id_pelanggan,
-    catatan,
-    items,
-    metode,
-  }) => {
-    try {
-      const res = await apiRequest<{
-        pesanan: Pesanan;
-        pembayaran: Pembayaran;
-      }>('/payments/midtrans/create', {
-        method: 'POST',
-        body: JSON.stringify({
-          tipe,
-          id_meja: tipe === 'dine_in' ? id_meja : null,
-          id_pelanggan,
-          catatan,
-          metode,
-          items: items.map((i) => ({
-            id_menu: i.menu.id_menu,
-            qty: i.qty,
-            catatan: i.catatan,
-          })),
-        }),
-      });
-      await refreshBootstrap();
-      return {
-        ok: true,
-        pesanan: res.pesanan,
-        pembayaran: res.pembayaran,
-        deductedStocks: [],
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'Gagal membuat transaksi Midtrans.',
-      };
-    }
-  };
-
-  const simulateMidtransWebhook: PosContextValue['simulateMidtransWebhook'] = async (
-    id_pembayaran,
-    outcome
-  ) => {
-    const res = await apiRequest<{
-      pembayaran: Pembayaran;
-      deducted_stocks: StockDeductionSummary[];
-    }>('/payments/midtrans/simulate', {
-      method: 'POST',
-      body: JSON.stringify({ id_pembayaran, outcome }),
-    });
-    await refreshBootstrap();
-    return { pembayaran: res.pembayaran, deductedStocks: res.deducted_stocks };
   };
 
   const updateOrderStatus = (id_pesanan: number, nextStatus: StatusPesanan) =>
@@ -642,7 +550,6 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         isBootstrapping,
         backendError,
-        paymentConfig,
         throttle,
         requireCaptcha,
         isLocked,
@@ -652,9 +559,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         login,
         logout,
         resetSecurityThrottle,
-        createOrderAndPayCash,
-        createOrderWithMidtrans,
-        simulateMidtransWebhook,
+        createOrderAndPay,
         updateOrderStatus,
         deletePesanan,
         addMeja,

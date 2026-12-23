@@ -92,14 +92,6 @@ export interface Pembayaran {
   waktu_bayar: string | null;
 }
 
-export interface PaymentGatewayConfig {
-  mode: 'midtrans_sandbox' | 'sandbox_demo';
-  is_live_sandbox_configured: boolean;
-  client_key: string;
-  snap_js_url: string;
-  snap_api_url: string;
-}
-
 export interface CaptchaChallenge {
   a: number;
   b: number;

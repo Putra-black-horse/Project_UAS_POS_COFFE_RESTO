@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS pesanan (
   status VARCHAR(20),
   total NUMERIC(12,2),
   catatan TEXT,
-  stok_dipotong SMALLINT NOT NULL DEFAULT 0
+  stok_dipotong BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS detail_pesanan (

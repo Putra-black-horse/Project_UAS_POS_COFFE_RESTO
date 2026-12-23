@@ -173,7 +173,7 @@ export const LaporanPage: React.FC = () => {
               </p>
             </div>
             <div>
-              <span className="text-[#57534E]">Non-Tunai (Midtrans)</span>
+              <span className="text-[#57534E]">Pembayaran Non-Tunai</span>
               <p className="mt-0.5 text-base font-bold tabular-nums text-[#292524]">
                 {formatRupiah(paymentBreakdown.nonTunai)}
               </p>

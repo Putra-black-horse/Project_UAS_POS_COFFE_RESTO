@@ -43,10 +43,10 @@ def list_pesanan():
 @require_auth
 def create_cash_order():
     """
-    Membuat pesanan baru dengan pembayaran tunai dalam satu transaksi ACID:
+    Membuat pesanan baru dengan pembayaran lunas dalam satu transaksi ACID:
     1. Validasi item & total harga aktual dari tabel menu
-    2. Simpan pesanan (status='proses', stok_dipotong=1) & detail_pesanan
-    3. Simpan pembayaran (metode='tunai', status='lunas')
+    2. Simpan pesanan (status='proses', stok_dipotong=True) & detail_pesanan
+    3. Simpan pembayaran dengan metode yang dipilih (status='lunas')
     4. Jika dine_in, ubah status meja -> 'terisi'
     5. Kurangi stok_bahan sesuai resep
     """
@@ -57,6 +57,10 @@ def create_cash_order():
     catatan = (data.get('catatan') or '').strip() or None
     items = data.get('items', [])
     jumlah_bayar = float(data.get('jumlah_bayar') or 0)
+    metode = str(data.get('metode') or 'tunai').strip().lower()
+    allowed_methods = ('tunai', 'qris', 'ewallet', 'debit', 'kredit')
+    if metode not in allowed_methods:
+        return jsonify({'error': 'Metode pembayaran tidak valid.'}), 400
 
     if tipe not in ('dine_in', 'takeaway'):
         return jsonify({'error': 'Tipe pesanan harus dine_in atau takeaway.'}), 400
@@ -96,7 +100,7 @@ def create_cash_order():
                     }
                 )
 
-            if jumlah_bayar < total:
+            if metode == 'tunai' and jumlah_bayar < total:
                 return (
                     jsonify(
                         {
@@ -106,15 +110,20 @@ def create_cash_order():
                     400,
                 )
 
-            kembalian = round(jumlah_bayar - total, 2)
+            if metode == 'tunai':
+                kembalian = round(jumlah_bayar - total, 2)
+            else:
+                jumlah_bayar = total
+                kembalian = 0.0
             now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             kode_pesanan = generate_kode_pesanan(cur)
 
+            stok_dipotong = True
             cur.execute(
                 """
                 INSERT INTO pesanan
                   (kode_pesanan, id_pelanggan, id_kasir, id_meja, tanggal, tipe, status, total, catatan, stok_dipotong)
-                VALUES (%s, %s, %s, %s, %s, %s, 'proses', %s, %s, 1)
+                VALUES (%s, %s, %s, %s, %s, %s, 'proses', %s, %s, %s)
                 """,
                 (
                     kode_pesanan,
@@ -125,6 +134,7 @@ def create_cash_order():
                     tipe,
                     total,
                     catatan,
+                    stok_dipotong,
                 ),
             )
             id_pesanan = cur.lastrowid
@@ -149,9 +159,9 @@ def create_cash_order():
                 """
                 INSERT INTO pembayaran
                   (id_pesanan, metode, external_id, snap_token, payment_url, jumlah_bayar, kembalian, status, waktu_bayar)
-                VALUES (%s, 'tunai', NULL, NULL, NULL, %s, %s, 'lunas', %s)
+                VALUES (%s, %s, NULL, NULL, NULL, %s, %s, 'lunas', %s)
                 """,
-                (id_pesanan, jumlah_bayar, kembalian, now_str),
+                (id_pesanan, metode, jumlah_bayar, kembalian, now_str),
             )
             id_pembayaran = cur.lastrowid
 
@@ -195,10 +205,10 @@ def update_pesanan_status(id_pesanan: int):
             if not order:
                 return jsonify({'error': 'Pesanan tidak ditemukan.'}), 404
 
-            next_stok_dipotong = int(order.get('stok_dipotong') or 0)
-            if next_status == 'batal' and next_stok_dipotong == 1:
+            next_stok_dipotong = bool(order.get('stok_dipotong'))
+            if next_status == 'batal' and next_stok_dipotong:
                 restore_stock_for_order(cur, id_pesanan)
-                next_stok_dipotong = 0
+                next_stok_dipotong = False
 
             cur.execute(
                 "UPDATE pesanan SET status = %s, stok_dipotong = %s WHERE id_pesanan = %s",

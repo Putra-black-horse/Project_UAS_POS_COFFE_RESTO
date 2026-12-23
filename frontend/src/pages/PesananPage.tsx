@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   IconCheck,
-  IconQrcode,
   IconReceipt,
   IconSearch,
   IconTrash,
@@ -13,14 +12,12 @@ import { formatRupiah, formatTanggalJam } from '../utils/format';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ViewState } from '../components/ui/ViewState';
 import { ReceiptModal } from '../components/ReceiptModal';
-import { MidtransSnapModal } from '../components/MidtransSnapModal';
 
 export const PesananPage: React.FC = () => {
   const { db, updateOrderStatus, deletePesanan } = usePos();
   const [statusFilter, setStatusFilter] = useState<'all' | StatusPesanan>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [receiptOrderId, setReceiptOrderId] = useState<number | null>(null);
-  const [snapPaymentId, setSnapPaymentId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -43,7 +40,7 @@ export const PesananPage: React.FC = () => {
           <div>
             <h1 className="text-3xl leading-none text-[#292524]">Antrean & Riwayat Pesanan</h1>
             <p className="mt-1 text-sm text-[#57534E]">
-              Kelola siklus pesanan dari Draft, Diproses, Selesai, hingga Pembatalan di MySQL.
+              Kelola siklus pesanan dari Draft, Diproses, Selesai, hingga Pembatalan.
             </p>
           </div>
           <div className="relative w-full sm:w-72">
@@ -214,17 +211,6 @@ export const PesananPage: React.FC = () => {
                     <span>Lihat Struk</span>
                   </button>
 
-                  {payment && payment.status === 'pending' && order.status !== 'batal' && (
-                    <button
-                      type="button"
-                      onClick={() => setSnapPaymentId(payment.id_pembayaran)}
-                      className="sketch-btn inline-flex min-h-11 items-center justify-center gap-1.5 bg-[#FEF3C7] px-3.5 py-2 text-xs font-bold text-[#B45309]"
-                    >
-                      <IconQrcode size={16} stroke={1.85} />
-                      <span>Buka Midtrans Snap</span>
-                    </button>
-                  )}
-
                   {order.status === 'proses' && (
                     <button
                       type="button"
@@ -302,20 +288,6 @@ export const PesananPage: React.FC = () => {
         pesananId={receiptOrderId}
       />
 
-      <MidtransSnapModal
-        open={snapPaymentId !== null}
-        onClose={() => setSnapPaymentId(null)}
-        pembayaranId={snapPaymentId}
-        onSettled={(pesananId, stockNote) => {
-          setSnapPaymentId(null);
-          setReceiptOrderId(pesananId);
-          setNotice(`Pembayaran settlement berhasil. Stok terpotong: ${stockNote}`);
-        }}
-        onFailed={() => {
-          setSnapPaymentId(null);
-          setNotice('Pembayaran kedaluwarsa/ditolak. Pesanan dibatalkan tanpa memotong stok.');
-        }}
-      />
     </div>
   );
 };

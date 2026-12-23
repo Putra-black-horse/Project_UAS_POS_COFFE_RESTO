@@ -18,6 +18,8 @@ class Config:
         ).split(',')
         if origin.strip()
     ]
+    if os.getenv('VERCEL'):
+        CORS_ORIGINS.append(r'^https://.*\.vercel\.app$')
 
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', '3307'))

@@ -137,7 +137,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ open, onClose, pesan
               </div>
               {payment.external_id && (
                 <div className="flex justify-between text-[11px] text-[#57534E]">
-                  <span>Ref. Midtrans</span>
+                  <span>Referensi Pembayaran</span>
                   <span className="tabular-nums">{payment.external_id}</span>
                 </div>
               )}

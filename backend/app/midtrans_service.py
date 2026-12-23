@@ -217,7 +217,7 @@ def process_midtrans_notification(conn, payload: dict, bypass_signature: bool = 
                 """
                 UPDATE pesanan
                 SET status = CASE WHEN status = 'draft' THEN 'proses' ELSE status END,
-                    stok_dipotong = 1
+                    stok_dipotong = TRUE
                 WHERE id_pesanan = %s
                 """,
                 (order['id_pesanan'],),

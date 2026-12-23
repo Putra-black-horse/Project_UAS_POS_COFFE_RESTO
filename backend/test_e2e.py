@@ -145,7 +145,33 @@ def run_tests() -> None:
     assert client.patch(f'/api/pesanan/{cash_order_id}/status', json={'status': 'batal'}, headers=headers).status_code == 200
     assert client.delete(f'/api/pesanan/{cash_order_id}', headers=headers).status_code == 200
 
-    # 8. Transaksi Payment Gateway Sandbox (Midtrans Create + Simulate Settlement & Expire)
+    # 8. Pembayaran non-tunai dicatat lunas langsung tanpa payment gateway
+    noncash_res = client.post(
+        '/api/pesanan/cash',
+        json={
+            'tipe': 'takeaway',
+            'catatan': 'Uji pembayaran QRIS CRUD',
+            'metode': 'qris',
+            'jumlah_bayar': 0,
+            'items': [{'id_menu': 2, 'qty': 1, 'catatan': ''}],
+        },
+        headers=headers,
+    )
+    assert noncash_res.status_code == 201, noncash_res.get_json()
+    noncash_data = noncash_res.get_json()
+    assert noncash_data['pembayaran']['metode'] == 'qris'
+    assert noncash_data['pembayaran']['status'] == 'lunas'
+    assert noncash_data['pembayaran']['jumlah_bayar'] == noncash_data['pesanan']['total']
+    assert noncash_data['pembayaran']['kembalian'] == 0
+    noncash_order_id = noncash_data['pesanan']['id_pesanan']
+    assert client.patch(
+        f'/api/pesanan/{noncash_order_id}/status',
+        json={'status': 'batal'},
+        headers=headers,
+    ).status_code == 200
+    assert client.delete(f'/api/pesanan/{noncash_order_id}', headers=headers).status_code == 200
+
+    # 9. Legacy Payment Gateway API compatibility
     mdt_ok = client.post(
         '/api/payments/midtrans/create',
         json={
@@ -199,7 +225,7 @@ def run_tests() -> None:
     reset = client.post('/api/demo/reset', headers=headers)
     assert reset.status_code == 200
 
-    print('ALL E2E CRUD + SECURITY + MIDTRANS SANDBOX TESTS PASSED!')
+    print('ALL E2E CRUD + SECURITY + PAYMENT TESTS PASSED!')
 
 
 if __name__ == '__main__':

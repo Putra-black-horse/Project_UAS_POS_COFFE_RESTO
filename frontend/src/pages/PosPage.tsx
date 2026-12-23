@@ -28,7 +28,6 @@ import { formatRupiah } from '../utils/format';
 import { SketchModal } from '../components/ui/SketchModal';
 import { ViewState } from '../components/ui/ViewState';
 import { CommandSearchModal } from '../components/CommandSearchModal';
-import { MidtransSnapModal } from '../components/MidtransSnapModal';
 import { ReceiptModal } from '../components/ReceiptModal';
 
 import coffeeArt from '../assets/Coffe.png';
@@ -44,7 +43,7 @@ function getCategoryIllustration(categoryName: string): string | null {
 }
 
 export const PosPage: React.FC = () => {
-  const { db, createOrderAndPayCash, createOrderWithMidtrans } = usePos();
+  const { db, createOrderAndPay } = usePos();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,7 +66,6 @@ export const PosPage: React.FC = () => {
   const [cashReceivedStr, setCashReceivedStr] = useState('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  const [activeSnapPaymentId, setActiveSnapPaymentId] = useState<number | null>(null);
   const [activeReceiptOrderId, setActiveReceiptOrderId] = useState<number | null>(null);
   const [toastBanner, setToastBanner] = useState<{
     tone: 'matcha' | 'berry';
@@ -197,63 +195,40 @@ export const PosPage: React.FC = () => {
         );
         return;
       }
-
-      setCheckoutSubmitting(true);
-      const result = await createOrderAndPayCash({
-        tipe,
-        id_meja: tipe === 'dine_in' ? selectedMejaId : null,
-        id_pelanggan: selectedPelangganId,
-        catatan: orderCatatan,
-        items: cart,
-        jumlah_bayar: parsedCash,
-      });
-      setCheckoutSubmitting(false);
-
-      if (!result.ok || !result.pesanan) {
-        setCheckoutError(result.error ?? 'Gagal menyimpan transaksi tunai ke database.');
-        return;
-      }
-
-      const stocks = result.deductedStocks ?? [];
-      const stockNote =
-        stocks.length > 0
-          ? stocks.map((s) => `${s.nama_bahan} -${s.berkurang} ${s.satuan}`).join(', ')
-          : 'Tidak ada potongan bahan';
-
-      setCart([]);
-      setOrderCatatan('');
-      setCheckoutOpen(false);
-      setMobileCartOpen(false);
-      setActiveReceiptOrderId(result.pesanan.id_pesanan);
-      setToastBanner({
-        tone: 'matcha',
-        title: `Transaksi ${result.pesanan.kode_pesanan} Lunas`,
-        detail: `Tersimpan di MySQL. Stok terpotong otomatis: ${stockNote}`,
-      });
-      return;
     }
 
     setCheckoutSubmitting(true);
-    const result = await createOrderWithMidtrans({
+    const result = await createOrderAndPay({
       tipe,
       id_meja: tipe === 'dine_in' ? selectedMejaId : null,
       id_pelanggan: selectedPelangganId,
       catatan: orderCatatan,
       items: cart,
+      jumlah_bayar: paymentMethod === 'tunai' ? parsedCash : totalAmount,
       metode: paymentMethod,
     });
     setCheckoutSubmitting(false);
 
-    if (!result.ok || !result.pembayaran) {
-      setCheckoutError(result.error ?? 'Gagal membuat transaksi Midtrans Sandbox.');
+    if (!result.ok || !result.pesanan) {
+      setCheckoutError(result.error ?? 'Gagal menyelesaikan pembayaran.');
       return;
     }
 
+    const stocks = result.deductedStocks ?? [];
+    const stockNote =
+      stocks.length > 0
+        ? stocks.map((s) => `${s.nama_bahan} -${s.berkurang} ${s.satuan}`).join(', ')
+        : 'Tidak ada potongan bahan';
     setCart([]);
     setOrderCatatan('');
     setCheckoutOpen(false);
     setMobileCartOpen(false);
-    setActiveSnapPaymentId(result.pembayaran.id_pembayaran);
+    setActiveReceiptOrderId(result.pesanan.id_pesanan);
+    setToastBanner({
+      tone: 'matcha',
+      title: `Transaksi ${result.pesanan.kode_pesanan} Lunas`,
+      detail: `Pembayaran ${paymentMethod.toUpperCase()} berhasil disimpan. Stok terpotong: ${stockNote}.`,
+    });
   };
 
   const renderCartPanelContent = (isModal = false) => (
@@ -831,11 +806,9 @@ export const PosPage: React.FC = () => {
             </div>
           ) : (
             <div className="rounded-[12px_4px_12px_4px] border-2 border-[#292524] bg-[#FEF3C7] p-4 text-xs text-[#292524]">
-              <p className="font-bold">Gateway Pembayaran Digital (Midtrans Snap Sandbox)</p>
+              <p className="font-bold">Pembayaran {paymentMethod.toUpperCase()}</p>
               <p className="mt-1 text-[#57534E]">
-                Pesanan akan dibuat berstatus awal <strong>Pending</strong>. Setelah jendela Midtrans
-                Snap terbuka, Anda dapat mensimulasikan pembayaran Lunas (Settlement) atau Gagal
-                (Expire).
+                Metode dipilih dan pembayaran akan dicatat sebagai lunas saat pesanan diselesaikan.
               </p>
             </div>
           )}
@@ -866,9 +839,7 @@ export const PosPage: React.FC = () => {
               <span>
                 {checkoutSubmitting
                   ? 'Memproses...'
-                  : paymentMethod === 'tunai'
-                    ? 'Selesaikan Pembayaran Tunai'
-                    : 'Buka Midtrans Snap Sandbox'}
+                  : `Selesaikan Pembayaran ${paymentMethod === 'tunai' ? 'Tunai' : paymentMethod.toUpperCase()}`}
               </span>
             </button>
           </div>
@@ -886,30 +857,6 @@ export const PosPage: React.FC = () => {
             tone: 'matcha',
             title: `Pelanggan dipilih: ${c.nama}`,
             detail: c.no_telepon ? `Kontak: ${c.no_telepon}` : 'Pelanggan terdaftar.',
-          });
-        }}
-      />
-
-      {/* Midtrans Snap Simulator Modal */}
-      <MidtransSnapModal
-        open={activeSnapPaymentId !== null}
-        onClose={() => setActiveSnapPaymentId(null)}
-        pembayaranId={activeSnapPaymentId}
-        onSettled={(pesananId, stockNote) => {
-          setActiveSnapPaymentId(null);
-          setActiveReceiptOrderId(pesananId);
-          setToastBanner({
-            tone: 'matcha',
-            title: 'Pembayaran Digital Dikonfirmasi (Lunas)',
-            detail: `Stok terpotong otomatis: ${stockNote}`,
-          });
-        }}
-        onFailed={() => {
-          setActiveSnapPaymentId(null);
-          setToastBanner({
-            tone: 'berry',
-            title: 'Pembayaran Gagal / Kedaluwarsa',
-            detail: 'Pesanan dibatalkan, meja dikosongkan, dan stok bahan tidak dipotong.',
           });
         }}
       />

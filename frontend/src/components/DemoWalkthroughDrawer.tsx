@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import {
   IconBook,
+  IconCreditCard,
   IconPackages,
-  IconQrcode,
   IconRefresh,
   IconShieldLock,
   IconX,
@@ -133,13 +133,13 @@ export const DemoWalkthroughDrawer: React.FC<DemoWalkthroughDrawerProps> = ({
 
           <div className="sketch-card p-4">
             <div className="flex items-start gap-3">
-              <IconQrcode size={22} stroke={1.85} className="mt-0.5 shrink-0 text-[#C2410C]" />
+              <IconCreditCard size={22} stroke={1.85} className="mt-0.5 shrink-0 text-[#C2410C]" />
               <div>
-                <h3 className="text-xl text-[#292524]">3. Simulasi Midtrans Snap Sandbox</h3>
+                <h3 className="text-xl text-[#292524]">3. Pilih Metode Pembayaran</h3>
                 <p className="mt-1 text-sm text-[#57534E]">
-                  Pada modal pembayaran POS, pilih QRIS atau E-Wallet. Pesanan dibuat berstatus
-                  Pending tanpa memotong stok, lalu uji callback Settlement (Lunas) atau Expire
-                  (Gagal) di jendela Snap Simulator.
+                  Pada modal pembayaran POS, pilih Tunai, QRIS, E-Wallet, Debit, atau Kredit, lalu
+                  tekan Selesaikan Pembayaran. Metode dan transaksi dicatat, meja diperbarui, dan
+                  stok resep dipotong otomatis.
                 </p>
                 {isAuthenticated && onNavigate && (
                   <button
@@ -150,7 +150,7 @@ export const DemoWalkthroughDrawer: React.FC<DemoWalkthroughDrawerProps> = ({
                     }}
                     className="sketch-btn mt-3 min-h-11 bg-white px-3.5 py-2 text-xs font-semibold text-[#292524]"
                   >
-                    Pantau Antrean & Pembayaran Pending
+                    Lihat Riwayat Pesanan
                   </button>
                 )}
               </div>

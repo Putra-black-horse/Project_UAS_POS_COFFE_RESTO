@@ -29,6 +29,12 @@ npm run dev
 
 Untuk development lokal, frontend memproxy `/api` ke backend melalui `vite.config.ts`.
 
+## Hak akses akun
+
+Di menu **Akun & Keamanan**, admin/pemilik dapat mengelola akun kasir dan melihat log audit.
+Kasir hanya dapat mengubah kata sandi akunnya sendiri. Pembatasan ini diterapkan di backend,
+bukan hanya dengan menyembunyikan kontrol di frontend.
+
 ## Deploy ke Vercel
 
 Deploy backend dan frontend sebagai **dua project Vercel terpisah** dari repository yang sama.

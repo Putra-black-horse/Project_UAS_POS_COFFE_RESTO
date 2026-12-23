@@ -6,6 +6,7 @@ import jwt
 import requests
 from flask import g, jsonify, request
 from .config import Config
+from .db import db_transaction
 
 
 def verify_password(plain: str, hashed: str) -> bool:
@@ -98,6 +99,31 @@ def require_auth(fn):
             'nama': payload['nama'],
             'peran': payload.get('peran', 'kasir'),
         }
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def get_current_user_role(id_kasir: int) -> str | None:
+    with db_transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT peran, status FROM kasir WHERE id_kasir = %s",
+                (id_kasir,),
+            )
+            user = cur.fetchone()
+    if not user or user.get('status') != 'aktif':
+        return None
+    return user.get('peran') or 'kasir'
+
+
+def require_admin(fn):
+    @wraps(fn)
+    @require_auth
+    def wrapper(*args, **kwargs):
+        if get_current_user_role(g.current_user['id_kasir']) != 'admin':
+            return jsonify({'error': 'Akses hanya tersedia untuk admin atau pemilik.'}), 403
+        g.current_user['peran'] = 'admin'
         return fn(*args, **kwargs)
 
     return wrapper

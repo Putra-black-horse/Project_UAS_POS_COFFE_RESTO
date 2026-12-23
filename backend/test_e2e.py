@@ -56,6 +56,46 @@ def run_tests() -> None:
     assert login_res.status_code == 200, login_res.get_json()
     token = login_res.get_json()['access_token']
     headers = {'Authorization': f'Bearer {token}'}
+    cashier_user_id = client.get('/api/auth/me', headers=headers).get_json()['user']['id_kasir']
+    cashier_snapshot = client.get('/api/bootstrap', headers=headers).get_json()
+    assert [user['id_kasir'] for user in cashier_snapshot['kasir']] == [cashier_user_id]
+    assert cashier_snapshot['audit_logs'] == []
+    assert client.get('/api/kasir', headers=headers).status_code == 403
+    assert client.get('/api/auth/audit-logs', headers=headers).status_code == 403
+    assert client.post(
+        '/api/kasir',
+        json={'nama': 'Tidak Diizinkan', 'username': 'no_access', 'password': 'pass123'},
+        headers=headers,
+    ).status_code == 403
+
+    admin_client = app.test_client()
+    admin_login = admin_client.post('/api/auth/login', json={'username': 'admin', 'password': 'admin123'})
+    assert admin_login.status_code == 200, admin_login.get_json()
+    admin_headers = {'Authorization': f"Bearer {admin_login.get_json()['access_token']}"}
+    admin_snapshot = admin_client.get('/api/bootstrap', headers=admin_headers).get_json()
+    admin_user_id = next(user['id_kasir'] for user in admin_snapshot['kasir'] if user['username'] == 'admin')
+    assert len(admin_snapshot['kasir']) > 1
+    assert admin_client.get('/api/kasir', headers=admin_headers).status_code == 200
+    assert client.put(
+        f'/api/kasir/{admin_user_id}',
+        json={'nama': 'Diubah Kasir', 'peran': 'admin'},
+        headers=headers,
+    ).status_code == 403
+    assert client.patch(
+        f'/api/kasir/{admin_user_id}/status',
+        headers=headers,
+    ).status_code == 403
+    assert client.delete(f'/api/kasir/{admin_user_id}', headers=headers).status_code == 403
+    assert client.patch(
+        f'/api/kasir/{admin_user_id}/password',
+        json={'password': 'password-baru'},
+        headers=headers,
+    ).status_code == 403
+    assert client.patch(
+        f'/api/kasir/{cashier_user_id}/password',
+        json={'password': 'demo123'},
+        headers=headers,
+    ).status_code == 200
 
     # 3. CRUD Meja
     m_create = client.post('/api/meja', json={'nomor_meja': 'M99', 'kapasitas': 6}, headers=headers)
@@ -114,13 +154,13 @@ def run_tests() -> None:
     assert client.delete(f'/api/pelanggan/{pel_id}', headers=headers).status_code == 200
 
     # 6. CRUD Kasir
-    u_create = client.post('/api/kasir', json={'nama': 'Kasir Uji', 'username': 'kasir_uji', 'password': 'pass123', 'peran': 'kasir'}, headers=headers)
+    u_create = admin_client.post('/api/kasir', json={'nama': 'Kasir Uji', 'username': 'kasir_uji', 'password': 'pass123', 'peran': 'kasir'}, headers=admin_headers)
     assert u_create.status_code == 201
     kasir_id = u_create.get_json()['id_kasir']
-    assert client.put(f'/api/kasir/{kasir_id}', json={'nama': 'Kasir Uji Edit', 'peran': 'admin'}, headers=headers).status_code == 200
-    assert client.patch(f'/api/kasir/{kasir_id}/status', headers=headers).status_code == 200
-    assert client.patch(f'/api/kasir/{kasir_id}/password', json={'password': 'newpass123'}, headers=headers).status_code == 200
-    assert client.delete(f'/api/kasir/{kasir_id}', headers=headers).status_code == 200
+    assert admin_client.put(f'/api/kasir/{kasir_id}', json={'nama': 'Kasir Uji Edit', 'peran': 'admin'}, headers=admin_headers).status_code == 200
+    assert admin_client.patch(f'/api/kasir/{kasir_id}/status', headers=admin_headers).status_code == 200
+    assert admin_client.patch(f'/api/kasir/{kasir_id}/password', json={'password': 'newpass123'}, headers=admin_headers).status_code == 200
+    assert admin_client.delete(f'/api/kasir/{kasir_id}', headers=admin_headers).status_code == 200
 
     # 7. Transaksi Tunai + Pemotongan Stok + Batal (Restorasi Stok) + Hapus
     cash_res = client.post(

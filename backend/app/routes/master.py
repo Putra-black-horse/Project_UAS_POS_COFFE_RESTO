@@ -1,6 +1,6 @@
 from flask import Blueprint, g, jsonify, request
 from pymysql.err import IntegrityError
-from ..auth_utils import require_auth
+from ..auth_utils import get_current_user_role, require_admin, require_auth
 from ..db import db_transaction, serialize_row, serialize_rows
 from ..db_init import hash_password
 
@@ -501,7 +501,7 @@ def delete_pelanggan(id_pelanggan: int):
 # KASIR (CRUD)
 # ==========================================
 @master_bp.get('/kasir')
-@require_auth
+@require_admin
 def list_kasir():
     with db_transaction() as conn:
         with conn.cursor() as cur:
@@ -510,7 +510,7 @@ def list_kasir():
 
 
 @master_bp.post('/kasir')
-@require_auth
+@require_admin
 def create_kasir():
     data = request.get_json(silent=True) or {}
     nama = str(data.get('nama', '')).strip()
@@ -520,6 +520,8 @@ def create_kasir():
 
     if not nama or not username or len(password) < 4:
         return jsonify({'error': 'Nama, username, dan kata sandi minimal 4 karakter wajib diisi.'}), 400
+    if peran not in ('kasir', 'admin'):
+        return jsonify({'error': 'Peran akun tidak valid.'}), 400
 
     try:
         with db_transaction() as conn:
@@ -538,13 +540,15 @@ def create_kasir():
 
 
 @master_bp.put('/kasir/<int:id_kasir>')
-@require_auth
+@require_admin
 def update_kasir(id_kasir: int):
     data = request.get_json(silent=True) or {}
     nama = str(data.get('nama', '')).strip()
     peran = str(data.get('peran') or 'kasir')
     if not nama:
         return jsonify({'error': 'Nama petugas wajib diisi.'}), 400
+    if peran not in ('kasir', 'admin'):
+        return jsonify({'error': 'Peran akun tidak valid.'}), 400
 
     with db_transaction() as conn:
         with conn.cursor() as cur:
@@ -563,7 +567,7 @@ def update_kasir(id_kasir: int):
 
 
 @master_bp.patch('/kasir/<int:id_kasir>/status')
-@require_auth
+@require_admin
 def toggle_kasir_status(id_kasir: int):
     if g.current_user['id_kasir'] == id_kasir:
         return jsonify({'error': 'Tidak dapat menonaktifkan akun yang sedang dipakai.'}), 400
@@ -586,6 +590,12 @@ def toggle_kasir_status(id_kasir: int):
 @master_bp.patch('/kasir/<int:id_kasir>/password')
 @require_auth
 def update_kasir_password(id_kasir: int):
+    current_role = get_current_user_role(g.current_user['id_kasir'])
+    if current_role is None:
+        return jsonify({'error': 'Akun tidak aktif atau tidak ditemukan.'}), 403
+    if g.current_user['id_kasir'] != id_kasir and current_role != 'admin':
+        return jsonify({'error': 'Kasir hanya dapat mengubah kata sandi akunnya sendiri.'}), 403
+
     data = request.get_json(silent=True) or {}
     password = str(data.get('password', ''))
     if len(password) < 4:
@@ -603,7 +613,7 @@ def update_kasir_password(id_kasir: int):
 
 
 @master_bp.delete('/kasir/<int:id_kasir>')
-@require_auth
+@require_admin
 def delete_kasir(id_kasir: int):
     if g.current_user['id_kasir'] == id_kasir:
         return jsonify({'error': 'Tidak dapat menghapus akun yang sedang aktif masuk.'}), 400

@@ -1,7 +1,7 @@
 import traceback
 
-from flask import Blueprint, jsonify, request
-from ..auth_utils import require_auth
+from flask import Blueprint, g, jsonify, request
+from ..auth_utils import get_current_user_role, require_auth
 from ..config import Config
 from ..db import db_transaction, serialize_rows
 from ..db_init import reset_demo_database
@@ -31,14 +31,21 @@ def health_check():
 @require_auth
 def bootstrap_state():
     """Mengambil snapshot penuh 10 tabel + log audit untuk sinkronisasi frontend."""
+    is_admin = get_current_user_role(g.current_user['id_kasir']) == 'admin'
     with db_transaction() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT * FROM pelanggan ORDER BY id_pelanggan ASC")
             pelanggan = serialize_rows(cur.fetchall())
 
-            cur.execute(
-                "SELECT id_kasir, nama, username, status, peran FROM kasir ORDER BY id_kasir ASC"
-            )
+            if is_admin:
+                cur.execute(
+                    "SELECT id_kasir, nama, username, status, peran FROM kasir ORDER BY id_kasir ASC"
+                )
+            else:
+                cur.execute(
+                    "SELECT id_kasir, nama, username, status, peran FROM kasir WHERE id_kasir = %s",
+                    (g.current_user['id_kasir'],),
+                )
             kasir = serialize_rows(cur.fetchall())
 
             cur.execute("SELECT * FROM meja ORDER BY nomor_meja ASC")
@@ -65,8 +72,11 @@ def bootstrap_state():
             cur.execute("SELECT * FROM resep ORDER BY id_resep ASC")
             resep = serialize_rows(cur.fetchall())
 
-            cur.execute("SELECT * FROM login_audit_logs ORDER BY id DESC LIMIT 50")
-            audit_logs = serialize_rows(cur.fetchall())
+            if is_admin:
+                cur.execute("SELECT * FROM login_audit_logs ORDER BY id DESC LIMIT 50")
+                audit_logs = serialize_rows(cur.fetchall())
+            else:
+                audit_logs = []
 
     return (
         jsonify(

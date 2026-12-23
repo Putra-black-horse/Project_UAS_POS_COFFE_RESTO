@@ -28,6 +28,7 @@ export const KasirKeamananPage: React.FC = () => {
 
   const [pwdTargetId, setPwdTargetId] = useState<number | null>(null);
   const [newPwd, setNewPwd] = useState('');
+  const isAdmin = currentUser?.peran === 'admin';
 
   const openCreate = () => {
     setEditingKasir(null);
@@ -106,20 +107,25 @@ export const KasirKeamananPage: React.FC = () => {
     <div className="space-y-5">
       <div className="sketch-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl leading-none text-[#292524]">Akun Kasir & Audit Keamanan</h1>
+          <h1 className="text-3xl leading-none text-[#292524]">
+            {isAdmin ? 'Akun Kasir & Audit Keamanan' : 'Akun Saya & Keamanan'}
+          </h1>
           <p className="mt-1 text-sm text-[#57534E]">
-            Kelola petugas kasir aktif tanpa menghapus riwayat transaksi serta pantau log percobaan
-            login dari MySQL.
+            {isAdmin
+              ? 'Kelola akun petugas dan pantau log keamanan login.'
+              : 'Anda hanya dapat mengubah kata sandi akun sendiri.'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-[#C2410C] px-4 py-2 text-xs font-bold text-white"
-        >
-          <IconPlus size={16} stroke={2} />
-          <span>Tambah Akun Kasir</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-[#C2410C] px-4 py-2 text-xs font-bold text-white"
+          >
+            <IconPlus size={16} stroke={2} />
+            <span>Tambah Akun Kasir</span>
+          </button>
+        )}
       </div>
 
       {actionError && (
@@ -131,85 +137,115 @@ export const KasirKeamananPage: React.FC = () => {
         </div>
       )}
 
-      {/* Cashier Accounts List */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {db.kasir.map((k) => {
-          const isSelf = currentUser?.id_kasir === k.id_kasir;
-          const handledOrders = db.pesanan.filter((p) => p.id_kasir === k.id_kasir).length;
+      {isAdmin ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {db.kasir.map((k) => {
+            const isSelf = currentUser?.id_kasir === k.id_kasir;
+            const handledOrders = db.pesanan.filter((p) => p.id_kasir === k.id_kasir).length;
 
-          return (
-            <article key={k.id_kasir} className="sketch-card p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <IconUserCheck size={22} stroke={1.85} className="text-[#C2410C]" />
-                    <div>
-                      <h2 className="text-2xl leading-none text-[#292524]">
-                        {k.nama} {isSelf && <span className="text-sm text-[#C2410C]">(Anda)</span>}
-                      </h2>
-                      <p className="mt-1 text-xs text-[#57534E]">
-                        @{k.username} | Peran: <strong className="uppercase">{k.peran}</strong>
-                      </p>
+            return (
+              <article key={k.id_kasir} className="sketch-card p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <IconUserCheck size={22} stroke={1.85} className="text-[#C2410C]" />
+                      <div>
+                        <h2 className="text-2xl leading-none text-[#292524]">
+                          {k.nama}{' '}
+                          {isSelf && <span className="text-sm text-[#C2410C]">(Anda)</span>}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#57534E]">
+                          @{k.username} | Peran: <strong className="uppercase">{k.peran}</strong>
+                        </p>
+                      </div>
                     </div>
+                    <StatusBadge status={k.status} />
                   </div>
-                  <StatusBadge status={k.status} />
+
+                  <p className="mt-3 text-xs text-[#57534E]">
+                    Total transaksi ditangani:{' '}
+                    <strong className="tabular-nums">{handledOrders}</strong>
+                  </p>
                 </div>
 
-                <p className="mt-3 text-xs text-[#57534E]">
-                  Total transaksi ditangani: <strong className="tabular-nums">{handledOrders}</strong>
-                </p>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed border-[#292524] pt-3">
-                <button
-                  type="button"
-                  onClick={() => openEdit(k)}
-                  aria-label={`Ubah akun ${k.nama}`}
-                  className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[#292524]"
-                >
-                  <IconEdit size={15} stroke={1.85} />
-                  <span>Ubah</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPwdTargetId(k.id_kasir);
-                    setNewPwd('');
-                  }}
-                  className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[#292524]"
-                >
-                  <IconKey size={15} stroke={1.85} />
-                  <span>Kata Sandi</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isSelf}
-                  onClick={() => void toggleKasirStatus(k.id_kasir)}
-                  className={`sketch-btn min-h-11 px-3 py-1.5 text-xs font-bold ${
-                    k.status === 'aktif'
-                      ? 'bg-[#FEE2E2] text-[#B91C1C]'
-                      : 'bg-[#DCFCE7] text-[#15803D]'
-                  }`}
-                >
-                  {k.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-                <button
-                  type="button"
-                  disabled={isSelf}
-                  onClick={() => void handleDeleteKasir(k)}
-                  aria-label={`Hapus akun ${k.nama}`}
-                  className="sketch-btn flex h-11 w-11 items-center justify-center bg-[#FEE2E2] text-[#B91C1C]"
-                >
-                  <IconTrash size={15} stroke={1.85} />
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed border-[#292524] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(k)}
+                    aria-label={`Ubah akun ${k.nama}`}
+                    className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[#292524]"
+                  >
+                    <IconEdit size={15} stroke={1.85} />
+                    <span>Ubah</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwdTargetId(k.id_kasir);
+                      setNewPwd('');
+                    }}
+                    className="sketch-btn inline-flex min-h-11 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[#292524]"
+                  >
+                    <IconKey size={15} stroke={1.85} />
+                    <span>Kata Sandi</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSelf}
+                    onClick={() => void toggleKasirStatus(k.id_kasir)}
+                    className={`sketch-btn min-h-11 px-3 py-1.5 text-xs font-bold ${
+                      k.status === 'aktif'
+                        ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'bg-[#DCFCE7] text-[#15803D]'
+                    }`}
+                  >
+                    {k.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSelf}
+                    onClick={() => void handleDeleteKasir(k)}
+                    aria-label={`Hapus akun ${k.nama}`}
+                    className="sketch-btn flex h-11 w-11 items-center justify-center bg-[#FEE2E2] text-[#B91C1C]"
+                  >
+                    <IconTrash size={15} stroke={1.85} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <section className="sketch-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <IconKey size={22} stroke={1.85} className="mt-0.5 shrink-0 text-[#C2410C]" />
+            <div>
+              <h2 className="text-2xl leading-none text-[#292524]">Kata Sandi Akun</h2>
+              <p className="mt-1 text-sm text-[#57534E]">
+                Masuk sebagai {currentUser?.nama} (@{currentUser?.username}).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!currentUser}
+            onClick={() => {
+              if (currentUser) {
+                setPwdTargetId(currentUser.id_kasir);
+                setNewPwd('');
+              }
+            }}
+            className="sketch-btn inline-flex min-h-11 items-center justify-center gap-1.5 bg-[#C2410C] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+          >
+            <IconKey size={16} stroke={2} />
+            <span>Ubah Kata Sandi</span>
+          </button>
+        </section>
+      )}
 
       {/* Security Audit Log Table */}
-      <section className="sketch-card p-5">
+      {isAdmin && (
+        <section className="sketch-card p-5">
         <div className="mb-3 flex items-center gap-2">
           <IconShieldLock size={22} stroke={1.85} className="text-[#C2410C]" />
           <div>
@@ -268,15 +304,17 @@ export const KasirKeamananPage: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </section>
+        </section>
+      )}
 
       {/* Add/Edit Kasir Modal */}
-      <SketchModal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title={editingKasir ? `Ubah Akun: ${editingKasir.nama}` : 'Tambah Akun Petugas'}
-        maxWidthClass="max-w-md"
-      >
+      {isAdmin && (
+        <SketchModal
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          title={editingKasir ? `Ubah Akun: ${editingKasir.nama}` : 'Tambah Akun Petugas'}
+          maxWidthClass="max-w-md"
+        >
         <form onSubmit={(e) => void handleSaveKasir(e)} className="space-y-3.5">
           <div>
             <label htmlFor="kasir-nama" className="mb-1 block text-sm font-semibold">
@@ -360,13 +398,14 @@ export const KasirKeamananPage: React.FC = () => {
             </button>
           </div>
         </form>
-      </SketchModal>
+        </SketchModal>
+      )}
 
       {/* Change Password Modal */}
       <SketchModal
         open={pwdTargetId !== null}
         onClose={() => setPwdTargetId(null)}
-        title="Ubah Kata Sandi Kasir"
+        title={isAdmin ? 'Ubah Kata Sandi Kasir' : 'Ubah Kata Sandi Akun'}
         maxWidthClass="max-w-sm"
       >
         <form onSubmit={(e) => void handleSavePassword(e)} className="space-y-4">

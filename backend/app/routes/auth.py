@@ -3,6 +3,7 @@ from flask import Blueprint, g, jsonify, request
 from ..auth_utils import (
     create_access_token,
     create_captcha_challenge,
+    require_admin,
     require_auth,
     verify_captcha_payload,
     verify_password,
@@ -292,7 +293,7 @@ def me():
 
 
 @auth_bp.get('/audit-logs')
-@require_auth
+@require_admin
 def list_audit_logs():
     with db_transaction() as conn:
         with conn.cursor() as cur:

@@ -1,0 +1,8 @@
+{
+  "name": "project-uas-pos-coffe-resto",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend run build",
+    "dev": "npm --prefix frontend run dev"
+  }
+}

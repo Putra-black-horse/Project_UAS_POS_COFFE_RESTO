@@ -15,7 +15,13 @@ def health_check():
         with db_transaction() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT 1 AS ok")
-        return jsonify({'status': 'ok', 'database': Config.DB_NAME, 'port': Config.DB_PORT}), 200
+        database_name = 'postgres' if Config.DB_DRIVER == 'postgres' else Config.DB_NAME
+        database_port = 6543 if Config.DB_DRIVER == 'postgres' else Config.DB_PORT
+        return jsonify({
+            'status': 'ok',
+            'database': database_name,
+            'port': database_port,
+        }), 200
     except Exception as exc:
         traceback.print_exc()
         return jsonify({'status': 'error', 'detail': str(exc)}), 500

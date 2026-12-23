@@ -1,0 +1,8 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+backend/.env
+backend/.env.*
+!backend/.env.example

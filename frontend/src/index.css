@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-paper: #FAF7F2;
+    --bg-cart: #F3EDE2;
+    --ink-espresso: #292524;
+    --ink-muted: #57534E;
+    --accent-terracotta: #C2410C;
+    --accent-amber: #B45309;
+    --status-matcha: #15803D;
+    --status-matcha-bg: #DCFCE7;
+    --status-honey: #B45309;
+    --status-honey-bg: #FEF3C7;
+    --status-berry: #B91C1C;
+    --status-berry-bg: #FEE2E2;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-paper);
+    color: var(--ink-espresso);
+    margin: 0;
+  }
+
+  h1, h2, h3, .font-sketch {
+    font-family: 'Patrick Hand', cursive, sans-serif;
+    letter-spacing: 0.01em;
+  }
+
+  h1 {
+    font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);
+  }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-bottom: 6rem;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #C2410C;
+    outline-offset: 2px;
+  }
+}
+
+.sketch-card {
+  background-color: #FFFFFF;
+  border: 2px solid #292524;
+  border-radius: 16px 4px 18px 6px;
+  box-shadow: 3px 3px 0px #292524;
+}
+
+.sketch-card-flat {
+  background-color: #FFFFFF;
+  border: 2px solid #292524;
+  border-radius: 14px 5px 16px 4px;
+}
+
+.sketch-paper {
+  background-color: #F3EDE2;
+  border: 2px solid #292524;
+  border-radius: 14px 6px 16px 4px;
+  box-shadow: 3px 3px 0px #292524;
+}
+
+.sketch-btn {
+  border: 2px solid #292524;
+  border-radius: 12px 4px 14px 5px;
+  box-shadow: 3px 3px 0px #292524;
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease;
+}
+
+.sketch-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #292524;
+}
+
+.sketch-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #292524;
+}
+
+.sketch-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: 1px 1px 0px #292524;
+}
+
+.sketch-input {
+  background-color: #FFFFFF;
+  border: 2px solid #292524;
+  border-radius: 10px 4px 12px 5px;
+  color: #292524;
+  transition: border-color 120ms ease;
+}
+
+.sketch-input:focus {
+  border-color: #C2410C;
+}
+
+.sketch-stamp {
+  border: 2px dashed #B91C1C;
+  border-radius: 8px 3px 10px 4px;
+  transform: rotate(-6deg);
+}
+
+.receipt-zigzag {
+  border-top: 2px dashed #292524;
+  border-bottom: 2px dashed #292524;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  body.printing-receipt #root {
+    display: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-area {
+    display: block !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 86mm !important;
+    margin: 0 auto !important;
+    padding: 8mm 5mm !important;
+    border: 1.5px dashed #292524 !important;
+    border-radius: 0 !important;
+  }
+}

@@ -179,11 +179,27 @@ def login():
                         400,
                     )
 
+            cur.execute("SELECT username, status FROM kasir ORDER BY username")
+            available_users = cur.fetchall() or []
+            print("[AUTH] available users:", available_users)
+            print("[AUTH] requested username:", repr(username))
+
             cur.execute("SELECT * FROM kasir WHERE username = %s", (username,))
             user = cur.fetchone()
 
+            password_valid = bool(
+                user
+                and verify_password(password, user.get('password') or '')
+            )
+            print(
+                "[AUTH] login diagnostic:",
+                "user_found=%s" % bool(user),
+                "status=%s" % (user.get('status') if user else None),
+                "password_valid=%s" % password_valid,
+            )
+
             is_valid_user = bool(
-                user and user.get('status') == 'aktif' and verify_password(password, user['password'])
+                user and user.get('status') == 'aktif' and password_valid
             )
 
             if not is_valid_user:

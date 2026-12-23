@@ -24,6 +24,8 @@ class Config:
     DB_USER = os.getenv('DB_USER', 'root')
     DB_PASSWORD = os.getenv('DB_PASSWORD', '')
     DB_NAME = os.getenv('DB_NAME', 'pos_kafe')
+    DB_DRIVER = os.getenv('DB_DRIVER', 'mysql').strip().lower()
+    DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
 
     MIDTRANS_IS_PRODUCTION = os.getenv('MIDTRANS_IS_PRODUCTION', 'false').lower() == 'true'
     MIDTRANS_SERVER_KEY = os.getenv('MIDTRANS_SERVER_KEY', '').strip()

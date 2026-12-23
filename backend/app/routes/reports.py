@@ -1,3 +1,5 @@
+import traceback
+
 from flask import Blueprint, jsonify, request
 from ..auth_utils import require_auth
 from ..config import Config
@@ -15,6 +17,7 @@ def health_check():
                 cur.execute("SELECT 1 AS ok")
         return jsonify({'status': 'ok', 'database': Config.DB_NAME, 'port': Config.DB_PORT}), 200
     except Exception as exc:
+        traceback.print_exc()
         return jsonify({'status': 'error', 'detail': str(exc)}), 500
 
 
